@@ -78,7 +78,7 @@ export default function HomePage() {
             {upcomingAndLive.map((m) => (
               <Link
                 key={m.id}
-                href={`/matches?selected=${m.id}`}
+                href={`/matches/${m.id}`}
                 className="rounded-xl border border-border bg-surface p-4 hover:border-accent/40 transition-colors space-y-3"
               >
                 <div className="flex items-center justify-between text-xs">
@@ -114,7 +114,9 @@ export default function HomePage() {
 
                 <div className="flex items-center justify-between text-[11px] text-muted border-t border-border/60 pt-2">
                   <span>{m.playingXiConfirmed ? 'Playing XI confirmed' : 'Playing XI pending'}</span>
-                  <span className="text-accent font-medium">Phase 2 picks coming soon</span>
+                  <span className="text-accent font-medium">
+                    {m.status === 'LIVE' ? 'View reveals →' : 'Make prediction →'}
+                  </span>
                 </div>
               </Link>
             ))}

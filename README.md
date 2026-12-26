@@ -17,7 +17,15 @@
   - HealthModule (`/api/v1/health/live`, `/api/v1/health/ready`)
   - Clean, dark-first (+ light mode) Next.js 15 App Router UI with desktop sidebar, mobile bottom nav, and **one** subtle scroll-linked parallax hero section on the homepage (`FeaturedMatchParallax`)
   - Unit tests for dev-auth guard, private room RBAC, and provider caching
-- [ ] **Phase 2 — Prediction Platform** (Live polling worker, prediction locking, playing XI sync, idempotent `PointsLedger` settlement, full leaderboards)
+- [x] **Phase 2 — Prediction Platform** (Current)
+  - Shared prediction/leaderboard Zod schemas, DTOs, adaptive polling intervals, and deterministic tie-breaker comparator (`packages/shared/src/predictions.ts`)
+  - Enriched idempotent seed (`packages/database/prisma/seed-phase2.ts`): confirmed Playing XIs + Impact Players, full innings scorecards, player match stats, settled Global & Room predictions, `PointsLedger` entries, and weekly leaderboard snapshots
+  - `ScoringModule`: Strategy evaluators (Match Winner, Toss, POTM, tied top scorer/wicket-taker, Super Over, abandoned/no-result voiding, ineligible voiding) + transactional, idempotent, reversible `PointsLedger` settlement + Winner+MVP combo bonus (`+5`) + strict Global vs Room score isolation
+  - `PredictionsModule`: Authoritative backend UTC lock enforcement (`409 LOCKED`), room-scoped picks, `Copy Global → Rooms`, ineligible-player detection + notifications after Playing XI announcement, and strict hidden-before-lock reveal enforcement
+  - `MatchesModule`: Match full detail, adaptive polling metadata, `DataSyncLog` sync endpoint, and strictly dev-only Match Lifecycle Simulator (`TOSS`, `PLAYING_XI`, `START_LIVE`, `COMPLETE_AND_SETTLE`, `CORRECT_RESULT`, `ABANDON`)
+  - `LeaderboardModule`: Global, Room (isolated & private-room guarded), Friends, and Team Fan leaderboards across All Time / Weekly / Monthly / Season with rank movement deltas and deterministic tie-breakers
+  - Upgraded Next.js UI: dedicated `/matches/[id]` page (Predict, Reveals, Playing XI & Squads, Scorecard, Copy Global → Rooms, dev simulator), multi-scope `/leaderboards`, and isolated room leaderboard inside `/rooms/[slug]`
+  - 5 Jest test suites (14 tests) covering strategies, UTC lock enforcement, hidden-before-lock reveal, tie-breakers, private room RBAC, dev-auth guard, and provider caching
 - [ ] **Phase 3 — Social Platform** (Socket.IO room & match chat, chronological feed, comments/reactions, notifications, moderation)
 - [ ] **Phase 4 — Gamification** (Pakka Challenge, rivalries, event-driven achievement engine, 3D holographic cards, Season Wrapped)
 - [ ] **Phase 5 — Production Readiness** (E2E Playwright suite, security audit, GitHub Actions CI/CD, PWA, deployment docs)

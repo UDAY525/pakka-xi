@@ -159,41 +159,84 @@ export default function RoomDetailPage() {
       </div>
       {actionError && <p className="text-xs text-red-400">{actionError}</p>}
 
-      {/* Room Leaderboard / Members */}
-      <div className="rounded-xl border border-border bg-surface p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-semibold">Members & Points</h2>
-          <span className="inline-flex items-center gap-1 text-[11px] text-muted">
-            <Shield className="h-3 w-3 text-accent" /> Room-scoped predictions launch in Phase 2
-          </span>
-        </div>
+      {/* Room-Scoped Leaderboard */}
+      <RoomLeaderboardCard roomId={room.id} members={room.members} />
+    </div>
+  );
+}
 
-        <div className="divide-y divide-border/70">
-          {room.members
-            .slice()
-            .sort((a, b) => b.totalPoints - a.totalPoints)
-            .map((m, idx) => (
-              <Link
-                key={m.id}
-                href={`/profile/${m.username}`}
-                className="flex items-center justify-between py-3 hover:opacity-85"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="w-5 text-xs font-bold text-muted">#{idx + 1}</span>
-                  <div>
-                    <p className="text-sm font-medium">
-                      {m.displayName}{' '}
-                      <span className="text-[11px] text-muted font-normal">@{m.username}</span>
-                    </p>
-                    <p className="text-[11px] text-muted">
-                      {m.role} {m.favouriteTeamCode ? `· ${m.favouriteTeamCode}` : ''}
-                    </p>
-                  </div>
-                </div>
-                <span className="text-sm font-semibold text-accent">{m.totalPoints} pts</span>
-              </Link>
-            ))}
-        </div>
+function RoomLeaderboardCard({
+  roomId,
+  members,
+}: {
+  roomId: string;
+  members: Array<{
+    id: string;
+    username: string;
+    displayName: string;
+    role: string;
+    totalPoints: number;
+    favouriteTeamCode: string | null;
+  }>;
+}) {
+  const { data: lbData } = useQuery<{
+    items: Array<{
+      rank: number;
+      userId: string;
+      username: string;
+      displayName: string;
+      totalPoints: number;
+      accuracyPct: number;
+    }>;
+  }>({
+    queryKey: ['leaderboards', 'ROOM', roomId],
+    queryFn: () => apiFetch(`/leaderboards?scope=ROOM&scopeId=${roomId}`),
+  });
+
+  const roleMap = new Map(members.map((m) => [m.id, m.role]));
+  const rows =
+    lbData?.items && lbData.items.length > 0
+      ? lbData.items
+      : members.map((m, idx) => ({
+          rank: idx + 1,
+          userId: m.id,
+          username: m.username,
+          displayName: m.displayName,
+          totalPoints: 0,
+          accuracyPct: 0,
+        }));
+
+  return (
+    <div className="rounded-xl border border-border bg-surface p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-base font-semibold">Room Leaderboard</h2>
+        <span className="inline-flex items-center gap-1 text-[11px] text-muted">
+          <Shield className="h-3 w-3 text-accent" /> Room-scoped points (isolated from Global)
+        </span>
+      </div>
+
+      <div className="divide-y divide-border/70">
+        {rows.map((m) => (
+          <Link
+            key={m.userId}
+            href={`/profile/${m.username}`}
+            className="flex items-center justify-between py-3 hover:opacity-85"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-5 text-xs font-bold text-muted">#{m.rank}</span>
+              <div>
+                <p className="text-sm font-medium">
+                  {m.displayName}{' '}
+                  <span className="text-[11px] text-muted font-normal">@{m.username}</span>
+                </p>
+                <p className="text-[11px] text-muted">
+                  {roleMap.get(m.userId) ?? 'MEMBER'} · {m.accuracyPct}% acc
+                </p>
+              </div>
+            </div>
+            <span className="text-sm font-semibold text-accent">{m.totalPoints} room pts</span>
+          </Link>
+        ))}
       </div>
     </div>
   );

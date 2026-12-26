@@ -10,7 +10,11 @@ import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { CricketModule } from './modules/cricket/cricket.module';
 import { DataIngestionModule } from './modules/data-ingestion/data-ingestion.module';
 import { HealthModule } from './modules/health/health.module';
+import { LeaderboardModule } from './modules/leaderboard/leaderboard.module';
+import { MatchesModule } from './modules/matches/matches.module';
+import { PredictionsModule } from './modules/predictions/predictions.module';
 import { RoomsModule } from './modules/rooms/rooms.module';
+import { ScoringModule } from './modules/scoring/scoring.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -29,6 +33,10 @@ import { UsersModule } from './modules/users/users.module';
     RoomsModule,
     DataIngestionModule,
     CricketModule,
+    ScoringModule,
+    PredictionsModule,
+    LeaderboardModule,
+    MatchesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

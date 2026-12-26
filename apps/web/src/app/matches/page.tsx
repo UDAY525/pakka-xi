@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, MapPin, Radio } from 'lucide-react';
+import { ArrowRight, Calendar, MapPin, Radio } from 'lucide-react';
 import { formatISTDateOnly, formatISTTimeOnly, type MatchSummaryDto } from '@pakkaxi/shared';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -45,7 +46,7 @@ export default function MatchesPage() {
         <div>
           <h1 className="font-display text-2xl font-bold">Match Centre</h1>
           <p className="text-sm text-muted">
-            {matchesData?.season?.name ?? 'Season schedule'} · Times displayed in IST
+            {matchesData?.season?.name ?? 'Season schedule'} · Open any match to predict, check Playing XI, and view reveals
           </p>
         </div>
         {matchesData?.season?.dataSource === 'MOCK' && (
@@ -117,13 +118,14 @@ export default function MatchesPage() {
       ) : (
         <div className="space-y-3">
           {filtered.map((m) => (
-            <div
+            <Link
               key={m.id}
-              className="rounded-xl border border-border bg-surface p-5 space-y-3"
+              href={`/matches/${m.id}`}
+              className="block rounded-xl border border-border bg-surface p-5 space-y-3 hover:border-accent/40 transition-colors"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-muted">
-                  Match #{m.matchNumber}
+                  Match #{m.matchNumber} · {m.playingXiConfirmed ? 'Playing XI Confirmed' : 'Playing XI Pending'}
                 </span>
                 {m.status === 'LIVE' ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2.5 py-0.5 text-red-400 font-semibold">
@@ -161,8 +163,14 @@ export default function MatchesPage() {
                   <Calendar className="h-3.5 w-3.5" />
                   {m.resultSummary ?? `${formatISTDateOnly(m.startTimeUtc)} · ${formatISTTimeOnly(m.startTimeUtc)}`}
                 </span>
+                <span className="inline-flex items-center gap-1 font-semibold text-accent">
+                  {m.status === 'SCHEDULED' || m.status === 'TOSS_COMPLETED' || m.status === 'PLAYING_XI_ANNOUNCED'
+                    ? 'Predict now'
+                    : 'View reveals & scorecard'}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </span>
               </div>
-            </div>
+            </Link>
           ))}
           {filtered.length === 0 && (
             <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted">

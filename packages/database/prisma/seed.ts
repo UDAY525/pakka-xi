@@ -1,5 +1,6 @@
 import { PrismaClient, MatchStatus, RoomVisibility, RoomMemberRole, AchievementRarity, ChatChannelType } from '@prisma/client';
 import { DEFAULT_SCORING_RULES, INITIAL_ACHIEVEMENTS, IPL_TEAMS } from '@pakkaxi/shared';
+import { seedPhase2Data } from './seed-phase2';
 
 const prisma = new PrismaClient();
 
@@ -592,6 +593,7 @@ async function main() {
     }
   }
 
+  await seedPhase2Data(prisma, season.id);
   console.log('Seed completed successfully.');
 }
 
