@@ -1,0 +1,43 @@
+# PakkaXI
+
+> **Predict. Compete. Banter. Repeat.**
+> Free-to-play social cricket prediction and community platform (IPL-first). **Zero real-money betting, gambling, deposits, or withdrawals.**
+
+## Implementation Status
+
+- [x] **Phase 1 — Foundation** (Current)
+  - `pnpm` + Turborepo monorepo (`apps/web`, `apps/api`, `packages/shared`, `packages/database`)
+  - Normalized Prisma PostgreSQL schema covering all 5 phases + partial unique SQL constraints (`packages/database/prisma/constraints.sql`)
+  - Idempotent mock IPL 2027 seed script (10 teams, 120 squad players, 10 venues, 12 matches, 5 users, 4 public/private rooms, 14 achievements)
+  - NestJS modular monolith API with Swagger (`/api/docs`), Helmet, CORS, rate limiting, cookie-based JWT auth + rotating refresh tokens, Google OAuth 2.0 strategy, and strictly dev-only mock login switcher (`ENABLE_DEV_AUTH=true` & `NODE_ENV !== 'production'`)
+  - UsersModule (search, profiles, privacy, follow/unfollow, block/unblock)
+  - RoomsModule (public discovery, private rooms, invite codes, RBAC, leave/update)
+  - DataIngestionModule (`CricketDataProvider` interface, `MockCricketDataProvider`, `CricsheetHistoricalProvider` ODC-By adapter, Redis-cached wrapper)
+  - CricketModule (seasons, teams, squads, derived standings, matches, leaderboard preview, achievements)
+  - HealthModule (`/api/v1/health/live`, `/api/v1/health/ready`)
+  - Clean, dark-first (+ light mode) Next.js 15 App Router UI with desktop sidebar, mobile bottom nav, and **one** subtle scroll-linked parallax hero section on the homepage (`FeaturedMatchParallax`)
+  - Unit tests for dev-auth guard, private room RBAC, and provider caching
+- [ ] **Phase 2 — Prediction Platform** (Live polling worker, prediction locking, playing XI sync, idempotent `PointsLedger` settlement, full leaderboards)
+- [ ] **Phase 3 — Social Platform** (Socket.IO room & match chat, chronological feed, comments/reactions, notifications, moderation)
+- [ ] **Phase 4 — Gamification** (Pakka Challenge, rivalries, event-driven achievement engine, 3D holographic cards, Season Wrapped)
+- [ ] **Phase 5 — Production Readiness** (E2E Playwright suite, security audit, GitHub Actions CI/CD, PWA, deployment docs)
+
+## Local Setup
+
+```bash
+cp .env.example .env
+pnpm install
+pnpm infra:up                       # Starts PostgreSQL 16 & Redis 7
+pnpm --filter @pakkaxi/shared build
+pnpm db:generate
+pnpm db:push
+psql "$DATABASE_URL" -f packages/database/prisma/constraints.sql
+pnpm db:seed
+pnpm dev                            # Starts API (:4000) & Web (:3000)
+```
+
+> **Note:** Seeded IPL 2027 matches and scores are **simulated mock data** (`dataSource: "MOCK"`) for development and demonstration. No external cricket website is scraped.
+
+## Dev-Only Test Invite Codes
+- Private room `Hostel Block B XI`: `HOSTEL27`
+- Private room `Office Banter League`: `OFFICE27`

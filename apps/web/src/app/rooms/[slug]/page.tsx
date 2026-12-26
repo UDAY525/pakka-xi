@@ -1,0 +1,200 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Check, Copy, Lock, Shield, Users } from 'lucide-react';
+import { useCurrentUser } from '@/components/providers';
+import { ApiError, apiFetch } from '@/lib/api';
+
+interface RoomDetail {
+  room: {
+    id: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    visibility: 'PUBLIC' | 'PRIVATE';
+    inviteCode?: string;
+    memberCount: number;
+    isMember: boolean;
+    myRole: string | null;
+    owner: { username: string; displayName: string };
+    members: Array<{
+      id: string;
+      username: string;
+      displayName: string;
+      role: string;
+      totalPoints: number;
+      favouriteTeamCode: string | null;
+    }>;
+  };
+}
+
+export default function RoomDetailPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: authData } = useCurrentUser();
+  const user = authData?.user ?? null;
+
+  const [copied, setCopied] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const { data, isLoading, error } = useQuery<RoomDetail>({
+    queryKey: ['rooms', slug],
+    queryFn: () => apiFetch(`/rooms/${slug}`),
+    retry: false,
+  });
+
+  async function handleJoin() {
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    setActionError(null);
+    try {
+      await apiFetch(`/rooms/${slug}/join`, { method: 'POST' });
+      await queryClient.invalidateQueries({ queryKey: ['rooms'] });
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Unable to join room');
+    }
+  }
+
+  async function handleLeave() {
+    setActionError(null);
+    try {
+      await apiFetch(`/rooms/${slug}/leave`, { method: 'POST' });
+      await queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      router.push('/rooms');
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Unable to leave room');
+    }
+  }
+
+  if (isLoading) {
+    return <div className="h-48 rounded-2xl border border-border bg-surface animate-pulse" />;
+  }
+
+  if (error) {
+    const isForbidden = error instanceof ApiError && error.status === 403;
+    return (
+      <div className="max-w-lg mx-auto py-16 text-center space-y-4">
+        <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-muted">
+          <Lock className="h-5 w-5" />
+        </span>
+        <h1 className="font-display text-xl font-bold">
+          {isForbidden ? 'Private Room' : 'Room Unavailable'}
+        </h1>
+        <p className="text-sm text-muted">
+          {isForbidden
+            ? 'This room is invite-only. Use an invite code on the Rooms page to join.'
+            : error.message}
+        </p>
+        <Link
+          href="/rooms"
+          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg"
+        >
+          Back to Rooms
+        </Link>
+      </div>
+    );
+  }
+
+  const room = data!.room;
+
+  return (
+    <div className="space-y-6">
+      <Link href="/rooms" className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-fg">
+        <ArrowLeft className="h-3.5 w-3.5" /> Back to Rooms
+      </Link>
+
+      <div className="rounded-2xl border border-border bg-surface p-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <h1 className="font-display text-2xl font-bold">{room.name}</h1>
+            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-muted">
+              {room.visibility === 'PRIVATE' ? <Lock className="h-3 w-3" /> : <Users className="h-3 w-3" />}
+              {room.visibility}
+            </span>
+          </div>
+          <p className="text-sm text-muted max-w-xl">{room.description || 'IPL prediction & banter room.'}</p>
+          <p className="text-xs text-muted">
+            {room.memberCount} members · Hosted by @{room.owner.username}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {room.inviteCode && (
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText(room.inviteCode!);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1800);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-muted px-3 py-2 text-xs font-semibold hover:border-accent/50"
+            >
+              {copied ? <Check className="h-3.5 w-3.5 text-accent" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>Code: {room.inviteCode}</span>
+            </button>
+          )}
+          {!room.isMember ? (
+            <button
+              onClick={handleJoin}
+              className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg"
+            >
+              Join Room
+            </button>
+          ) : (
+            room.myRole !== 'OWNER' && (
+              <button
+                onClick={handleLeave}
+                className="rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted hover:text-red-400 hover:border-red-400/40"
+              >
+                Leave
+              </button>
+            )
+          )}
+        </div>
+      </div>
+      {actionError && <p className="text-xs text-red-400">{actionError}</p>}
+
+      {/* Room Leaderboard / Members */}
+      <div className="rounded-xl border border-border bg-surface p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base font-semibold">Members & Points</h2>
+          <span className="inline-flex items-center gap-1 text-[11px] text-muted">
+            <Shield className="h-3 w-3 text-accent" /> Room-scoped predictions launch in Phase 2
+          </span>
+        </div>
+
+        <div className="divide-y divide-border/70">
+          {room.members
+            .slice()
+            .sort((a, b) => b.totalPoints - a.totalPoints)
+            .map((m, idx) => (
+              <Link
+                key={m.id}
+                href={`/profile/${m.username}`}
+                className="flex items-center justify-between py-3 hover:opacity-85"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="w-5 text-xs font-bold text-muted">#{idx + 1}</span>
+                  <div>
+                    <p className="text-sm font-medium">
+                      {m.displayName}{' '}
+                      <span className="text-[11px] text-muted font-normal">@{m.username}</span>
+                    </p>
+                    <p className="text-[11px] text-muted">
+                      {m.role} {m.favouriteTeamCode ? `· ${m.favouriteTeamCode}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-sm font-semibold text-accent">{m.totalPoints} pts</span>
+              </Link>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+}

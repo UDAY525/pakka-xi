@@ -1,0 +1,29 @@
+{
+  "name": "pakkaxi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PakkaXI — Free-to-play social cricket prediction and community platform. Predict. Compete. Banter. Repeat.",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm --filter @pakkaxi/shared build && pnpm --filter @pakkaxi/database build && pnpm --filter @pakkaxi/api build && pnpm --filter @pakkaxi/web build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test",
+    "clean": "pnpm -r clean && rm -rf node_modules",
+    "db:generate": "pnpm --filter @pakkaxi/database prisma:generate",
+    "db:migrate": "pnpm --filter @pakkaxi/database prisma:migrate",
+    "db:push": "pnpm --filter @pakkaxi/database prisma:push",
+    "db:seed": "pnpm --filter @pakkaxi/database prisma:seed",
+    "infra:up": "docker compose -f docker/docker-compose.yml up -d",
+    "infra:down": "docker compose -f docker/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "turbo": "^2.4.0",
+    "typescript": "^5.7.3"
+  }
+}

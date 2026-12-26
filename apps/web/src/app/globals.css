@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 210 20% 98%;
+  --surface: 0 0% 100%;
+  --surface-muted: 210 20% 95%;
+  --border: 214 20% 89%;
+  --fg: 222 47% 11%;
+  --muted: 215 16% 45%;
+  --accent: 82 78% 40%;
+  --accent-fg: 222 47% 8%;
+}
+
+.dark {
+  --bg: 224 30% 6%;
+  --surface: 223 26% 10%;
+  --surface-muted: 223 22% 14%;
+  --border: 222 18% 18%;
+  --fg: 210 20% 96%;
+  --muted: 217 14% 62%;
+  --accent: 82 84% 55%;
+  --accent-fg: 224 30% 6%;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: hsl(var(--bg));
+  color: hsl(var(--fg));
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Clean utility for subtle holographic card sheen (used ONLY on achievement cards) */
+.holo-card-border {
+  position: relative;
+}
+.holo-card-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    130deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(163, 230, 53, 0.45),
+    rgba(56, 189, 248, 0.35),
+    rgba(255, 255, 255, 0.08)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.7;
+}

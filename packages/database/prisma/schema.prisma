@@ -1,0 +1,1005 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum RoomVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum RoomMemberRole {
+  OWNER
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+enum JoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MatchStatus {
+  SCHEDULED
+  TOSS_COMPLETED
+  PLAYING_XI_ANNOUNCED
+  LIVE
+  DELAYED
+  INTERRUPTED
+  COMPLETED
+  ABANDONED
+  CANCELLED
+  NO_RESULT
+}
+
+enum PredictionScope {
+  GLOBAL
+  ROOM
+}
+
+enum PredictionStatus {
+  OPEN
+  LOCKED
+  INELIGIBLE
+  SETTLED
+  VOID
+}
+
+enum SettlementOutcome {
+  CORRECT
+  INCORRECT
+  VOID
+}
+
+enum LedgerEntryType {
+  AWARD
+  BONUS
+  PAKKA_PENALTY
+  REVERSAL
+}
+
+enum PakkaStatus {
+  USED
+  WON
+  LOST
+  REFUNDED
+}
+
+enum ChatChannelType {
+  ROOM
+  MATCH
+}
+
+enum AchievementRarity {
+  COMMON
+  RARE
+  EPIC
+  LEGENDARY
+  MYTHIC
+}
+
+enum ReportTargetType {
+  USER
+  ROOM
+  POST
+  COMMENT
+  MESSAGE
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+enum PostVisibility {
+  PUBLIC
+  ROOM
+}
+
+// ============================================================
+// IDENTITY & COMMUNITIES
+// ============================================================
+
+model User {
+  id                 String    @id @default(uuid())
+  email              String    @unique
+  googleId           String?   @unique
+  username           String    @unique
+  role               UserRole  @default(USER)
+  onboardingComplete Boolean   @default(false)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime? @db.Timestamptz(3)
+
+  profile             UserProfile?
+  preferences         UserPreference?
+  sessions            Session[]
+  following           UserFollow[]          @relation("follower")
+  followers           UserFollow[]          @relation("following")
+  blockedUsers        UserBlock[]           @relation("blocker")
+  blockedBy           UserBlock[]           @relation("blocked")
+  ownedRooms          Room[]                @relation("roomOwner")
+  roomMemberships     RoomMember[]
+  sentInvitations     RoomInvitation[]      @relation("inviter")
+  joinRequests        RoomJoinRequest[]
+  predictions         Prediction[]
+  pointsLedger        PointsLedger[]
+  pakkaChallenges     PakkaChallenge[]
+  leaderboardEntries  LeaderboardSnapshot[]
+  rivalriesAsA        Rivalry[]             @relation("rivalryUserA")
+  rivalriesAsB        Rivalry[]             @relation("rivalryUserB")
+  posts               Post[]
+  comments            PostComment[]
+  postReactions       PostReaction[]
+  pollVotes           PollVote[]
+  messages            ChatMessage[]
+  messageReactions    MessageReaction[]
+  notifications       Notification[]
+  reportsFiled        Report[]              @relation("reporter")
+  achievements        UserAchievement[]
+  achievementProgress AchievementProgress[]
+  seasonSummaries     SeasonSummary[]
+  auditLogs           AuditLog[]
+
+  @@index([username])
+  @@index([deletedAt])
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String    @unique
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime  @db.Timestamptz(3)
+  revokedAt        DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model UserProfile {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  displayName       String
+  bio               String?  @db.VarChar(240)
+  avatarUrl         String?
+  coverImageUrl     String?
+  favouriteTeamId   String?
+  isPrivate         Boolean  @default(false)
+  showcasedCardIds  String[] @default([])
+  totalPredictions  Int      @default(0)
+  correctPicks      Int      @default(0)
+  totalPoints       Int      @default(0)
+  currentStreak     Int      @default(0)
+  longestStreak     Int      @default(0)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  user          User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  favouriteTeam Team? @relation(fields: [favouriteTeamId], references: [id], onDelete: SetNull)
+
+  @@index([totalPoints(sort: Desc)])
+  @@index([favouriteTeamId])
+}
+
+model UserPreference {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  theme               String   @default("dark")
+  timezone            String   @default("Asia/Kolkata")
+  notifyMatchStart    Boolean  @default(true)
+  notifyDeadlines     Boolean  @default(true)
+  notifyPlayingXI     Boolean  @default(true)
+  notifyIneligible    Boolean  @default(true)
+  notifySettlement    Boolean  @default(true)
+  notifyRankChange    Boolean  @default(true)
+  notifyAchievements  Boolean  @default(true)
+  notifySocial        Boolean  @default(true)
+  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserFollow {
+  id          String   @id @default(uuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  follower  User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followingId])
+}
+
+model UserBlock {
+  id        String   @id @default(uuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  blocker User @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+}
+
+model Room {
+  id               String         @id @default(uuid())
+  slug             String         @unique
+  inviteCode       String         @unique
+  name             String
+  description      String?        @db.VarChar(280)
+  avatarUrl        String?
+  coverImageUrl    String?
+  visibility       RoomVisibility @default(PUBLIC)
+  requiresApproval Boolean        @default(false)
+  ownerId          String
+  favouriteTeamId  String?
+  isArchived       Boolean        @default(false)
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt        DateTime?      @db.Timestamptz(3)
+
+  owner         User              @relation("roomOwner", fields: [ownerId], references: [id])
+  favouriteTeam Team?             @relation(fields: [favouriteTeamId], references: [id], onDelete: SetNull)
+  settings      RoomSettings?
+  members       RoomMember[]
+  invitations   RoomInvitation[]
+  joinRequests  RoomJoinRequest[]
+  predictions   Prediction[]
+  pointsLedger  PointsLedger[]
+  posts         Post[]
+  chatChannels  ChatChannel[]
+  rivalries     Rivalry[]
+
+  @@index([visibility, isArchived, deletedAt])
+  @@index([ownerId])
+}
+
+model RoomSettings {
+  id                  String   @id @default(uuid())
+  roomId              String   @unique
+  enabledCategories   String[] @default(["MATCH_WINNER", "PLAYER_OF_THE_MATCH", "HIGHEST_RUN_SCORER", "HIGHEST_WICKET_TAKER", "TOSS_WINNER"])
+  scoringRulesJson    Json
+  rulesLockedAt       DateTime? @db.Timestamptz(3)
+  allowPakkaChallenge Boolean  @default(true)
+  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+}
+
+model RoomMember {
+  id         String         @id @default(uuid())
+  roomId     String
+  userId     String
+  role       RoomMemberRole @default(MEMBER)
+  mutedUntil DateTime?      @db.Timestamptz(3)
+  isBanned   Boolean        @default(false)
+  joinedAt   DateTime       @default(now()) @db.Timestamptz(3)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+model RoomInvitation {
+  id        String    @id @default(uuid())
+  roomId    String
+  inviterId String
+  token     String    @unique
+  maxUses   Int?
+  usedCount Int       @default(0)
+  expiresAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  room    Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  inviter User @relation("inviter", fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+}
+
+model RoomJoinRequest {
+  id        String            @id @default(uuid())
+  roomId    String
+  userId    String
+  status    JoinRequestStatus @default(PENDING)
+  note      String?           @db.VarChar(200)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+}
+
+// ============================================================
+// CRICKET DOMAIN
+// ============================================================
+
+model Tournament {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  shortName String
+  sport     String   @default("CRICKET")
+  format    String   @default("T20")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  seasons Season[]
+}
+
+model Season {
+  id           String   @id @default(uuid())
+  tournamentId String
+  year         Int
+  name         String
+  isActive     Boolean  @default(false)
+  startsAt     DateTime @db.Timestamptz(3)
+  endsAt       DateTime @db.Timestamptz(3)
+  dataSource   String   @default("MOCK")
+
+  tournament          Tournament        @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  squads              TeamSquad[]
+  matches             Match[]
+  pakkaChallenges     PakkaChallenge[]
+  userAchievements    UserAchievement[]
+  seasonSummaries     SeasonSummary[]
+
+  @@unique([tournamentId, year])
+}
+
+model Team {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  name           String
+  shortName      String
+  city           String
+  primaryColor   String
+  secondaryColor String
+  logoUrl        String?
+
+  squads       TeamSquad[]
+  fans         UserProfile[]
+  rooms        Room[]
+  homeMatches  Match[]       @relation("homeTeam")
+  awayMatches  Match[]       @relation("awayTeam")
+  tossWins     Match[]       @relation("tossWinner")
+  matchWins    MatchResult[] @relation("resultWinner")
+  predictions  Prediction[]
+  playingXI    MatchPlayingXI[]
+}
+
+model Player {
+  id           String  @id @default(uuid())
+  fullName     String
+  shortName    String
+  role         String  // BATTER | BOWLER | ALL_ROUNDER | WICKET_KEEPER
+  battingStyle String?
+  bowlingStyle String?
+  nationality  String  @default("India")
+  avatarUrl    String?
+
+  squads      TeamSquad[]
+  playingXI   MatchPlayingXI[]
+  matchStats  PlayerMatchStatistics[]
+  predictions Prediction[]
+}
+
+model TeamSquad {
+  id        String  @id @default(uuid())
+  seasonId  String
+  teamId    String
+  playerId  String
+  isCaptain Boolean @default(false)
+  isKeeper  Boolean @default(false)
+
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([seasonId, teamId, playerId])
+}
+
+model Venue {
+  id       String @id @default(uuid())
+  name     String @unique
+  city     String
+  country  String @default("India")
+  capacity Int?
+
+  matches Match[]
+}
+
+model Match {
+  id                 String      @id @default(uuid())
+  seasonId           String
+  matchNumber        Int
+  title              String
+  homeTeamId         String
+  awayTeamId         String
+  venueId            String
+  status             MatchStatus @default(SCHEDULED)
+  startTimeUtc       DateTime    @db.Timestamptz(3)
+  tossTimeUtc        DateTime    @db.Timestamptz(3)
+  lockAtUtc          DateTime    @db.Timestamptz(3)
+  tossWinnerTeamId   String?
+  tossDecision       String?
+  homeScoreText      String?
+  awayScoreText      String?
+  playingXiConfirmed Boolean     @default(false)
+  dataSource         String      @default("MOCK")
+  lastSyncedAt       DateTime?   @db.Timestamptz(3)
+  resultRevision     Int         @default(0)
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+
+  season       Season                  @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  homeTeam     Team                    @relation("homeTeam", fields: [homeTeamId], references: [id])
+  awayTeam     Team                    @relation("awayTeam", fields: [awayTeamId], references: [id])
+  venue        Venue                   @relation(fields: [venueId], references: [id])
+  tossWinner   Team?                   @relation("tossWinner", fields: [tossWinnerTeamId], references: [id])
+  playingXI    MatchPlayingXI[]
+  scorecard    MatchScorecard?
+  playerStats  PlayerMatchStatistics[]
+  result       MatchResult?
+  predictions  Prediction[]
+  pointsLedger PointsLedger[]
+  posts        Post[]
+  chatChannels ChatChannel[]
+  syncLogs     DataSyncLog[]
+
+  @@unique([seasonId, matchNumber])
+  @@index([status, startTimeUtc])
+}
+
+model MatchPlayingXI {
+  id             String  @id @default(uuid())
+  matchId        String
+  teamId         String
+  playerId       String
+  isImpactPlayer Boolean @default(false)
+  isConfirmed    Boolean @default(false)
+  battingOrder   Int?
+
+  match  Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  team   Team   @relation(fields: [teamId], references: [id])
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@unique([matchId, playerId])
+  @@index([matchId, teamId])
+}
+
+model MatchScorecard {
+  id           String   @id @default(uuid())
+  matchId      String   @unique
+  inningsJson  Json
+  summaryText  String?
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+}
+
+model PlayerMatchStatistics {
+  id            String @id @default(uuid())
+  matchId       String
+  playerId      String
+  runs          Int    @default(0)
+  ballsFaced    Int    @default(0)
+  fours         Int    @default(0)
+  sixes         Int    @default(0)
+  wickets       Int    @default(0)
+  oversBowled   String @default("0.0")
+  runsConceded  Int    @default(0)
+  catches       Int    @default(0)
+
+  match  Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@unique([matchId, playerId])
+  @@index([matchId, runs(sort: Desc)])
+  @@index([matchId, wickets(sort: Desc)])
+}
+
+model MatchResult {
+  id                  String   @id @default(uuid())
+  matchId             String   @unique
+  winnerTeamId        String?
+  isSuperOver         Boolean  @default(false)
+  isNoResult          Boolean  @default(false)
+  isAbandoned         Boolean  @default(false)
+  playerOfMatchId     String?
+  topScorerIds        String[] @default([])
+  topWicketTakerIds   String[] @default([])
+  summary             String
+  officialConfirmed   Boolean  @default(false)
+  revision            Int      @default(1)
+  confirmedAt         DateTime? @db.Timestamptz(3)
+
+  match      Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  winnerTeam Team? @relation("resultWinner", fields: [winnerTeamId], references: [id])
+}
+
+model ExternalEntityMapping {
+  id         String   @id @default(uuid())
+  provider   String
+  entityType String
+  externalId String
+  internalId String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([provider, entityType, externalId])
+  @@index([internalId])
+}
+
+model DataSyncLog {
+  id           String   @id @default(uuid())
+  provider     String
+  matchId      String?
+  jobType      String
+  status       String   // SUCCESS | FAILED | RATE_LIMITED | SKIPPED
+  latencyMs    Int?
+  errorMessage String?
+  syncedAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  match Match? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@index([provider, syncedAt(sort: Desc)])
+}
+
+// ============================================================
+// PREDICTIONS & COMPETITION
+// ============================================================
+
+model PredictionCategory {
+  id            String  @id @default(uuid())
+  code          String  @unique
+  label         String
+  targetType    String  // TEAM | PLAYER
+  defaultPoints Int
+  lockRule      String  // PRE_TOSS | PRE_MATCH
+  isActive      Boolean @default(true)
+
+  scoringRules ScoringRule[]
+  predictions  Prediction[]
+}
+
+model ScoringRule {
+  id         String   @id @default(uuid())
+  categoryId String
+  version    Int
+  points     Int
+  bonusMeta  Json?
+  activeFrom DateTime @default(now()) @db.Timestamptz(3)
+
+  category PredictionCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, version])
+}
+
+model Prediction {
+  id               String           @id @default(uuid())
+  userId           String
+  matchId          String
+  roomId           String?
+  scope            PredictionScope  @default(GLOBAL)
+  categoryId       String
+  selectedTeamId   String?
+  selectedPlayerId String?
+  isPakkaChallenge Boolean          @default(false)
+  status           PredictionStatus @default(OPEN)
+  submittedAt      DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
+  lockedAt         DateTime?        @db.Timestamptz(3)
+  deletedAt        DateTime?        @db.Timestamptz(3)
+
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match          Match                  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  room           Room?                  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  category       PredictionCategory     @relation(fields: [categoryId], references: [id])
+  selectedTeam   Team?                  @relation(fields: [selectedTeamId], references: [id])
+  selectedPlayer Player?                @relation(fields: [selectedPlayerId], references: [id])
+  settlements    PredictionSettlement[]
+  pakkaChallenge PakkaChallenge?
+
+  // Note: partial unique indexes for GLOBAL (roomId IS NULL) and ROOM scopes are applied via SQL migration
+  @@index([userId, matchId, scope])
+  @@index([matchId, roomId, categoryId])
+}
+
+model PredictionSettlement {
+  id            String            @id @default(uuid())
+  predictionId  String
+  revision      Int               @default(1)
+  outcome       SettlementOutcome
+  basePoints    Int
+  multiplier    Int               @default(1)
+  awardedPoints Int
+  settledAt     DateTime          @default(now()) @db.Timestamptz(3)
+
+  prediction   Prediction     @relation(fields: [predictionId], references: [id], onDelete: Cascade)
+  ledgerEntry  PointsLedger[]
+
+  @@unique([predictionId, revision])
+}
+
+model PointsLedger {
+  id             String          @id @default(uuid())
+  userId         String
+  roomId         String?
+  matchId        String
+  settlementId   String?
+  idempotencyKey String          @unique
+  entryType      LedgerEntryType
+  deltaPoints    Int
+  note           String?
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room       Room?                 @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  match      Match                 @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  settlement PredictionSettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+
+  @@index([userId, roomId, createdAt(sort: Desc)])
+  @@index([matchId])
+}
+
+model LeaderboardSnapshot {
+  id                 String   @id @default(uuid())
+  scope              String   // GLOBAL | ROOM | TEAM_FAN
+  scopeId            String   // "global" | roomId | teamCode
+  periodType         String   // WEEKLY | MONTHLY | SEASON | ALL_TIME
+  periodKey          String
+  userId             String
+  rank               Int
+  previousRank       Int?
+  totalPoints        Int
+  accuracyPct        Float
+  correctPredictions Int
+  totalPredictions   Int
+  winningStreak      Int
+  computedAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([scope, scopeId, periodType, periodKey, userId])
+  @@index([scope, scopeId, periodType, periodKey, rank])
+}
+
+model PakkaChallenge {
+  id           String      @id @default(uuid())
+  userId       String
+  seasonId     String
+  weekKey      String
+  slotNumber   Int         @default(1)
+  predictionId String      @unique
+  status       PakkaStatus @default(USED)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  resolvedAt   DateTime?   @db.Timestamptz(3)
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season     Season     @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  prediction Prediction @relation(fields: [predictionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, seasonId, weekKey, slotNumber])
+}
+
+model Rivalry {
+  id               String   @id @default(uuid())
+  roomId           String?
+  userAId          String
+  userBId          String
+  matchesTogether  Int      @default(0)
+  disagreements    Int      @default(0)
+  userAWins        Int      @default(0)
+  userBWins        Int      @default(0)
+  pointsDiff       Int      @default(0)
+  currentStreak    Int      @default(0)
+  streakLeaderId   String?
+  title            String?
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  room  Room? @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userA User  @relation("rivalryUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB User  @relation("rivalryUserB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userAId, userBId])
+}
+
+// ============================================================
+// SOCIAL & MESSAGING
+// ============================================================
+
+model Post {
+  id         String         @id @default(uuid())
+  authorId   String
+  roomId     String?
+  matchId    String?
+  visibility PostVisibility @default(PUBLIC)
+  content    String         @db.VarChar(1000)
+  hashtags   String[]       @default([])
+  mentions   String[]       @default([])
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?      @db.Timestamptz(3)
+
+  author      User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  room        Room?          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  match       Match?         @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  comments    PostComment[]
+  reactions   PostReaction[]
+  poll        Poll?
+  attachments Attachment[]
+
+  @@index([visibility, createdAt(sort: Desc)])
+  @@index([roomId, createdAt(sort: Desc)])
+  @@index([matchId, createdAt(sort: Desc)])
+}
+
+model PostComment {
+  id        String    @id @default(uuid())
+  postId    String
+  authorId  String
+  parentId  String?
+  content   String    @db.VarChar(500)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  PostComment?  @relation("commentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies PostComment[] @relation("commentReplies")
+
+  @@index([postId, createdAt])
+}
+
+model PostReaction {
+  id        String   @id @default(uuid())
+  postId    String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId, emoji])
+}
+
+model Poll {
+  id       String       @id @default(uuid())
+  postId   String       @unique
+  question String
+  endsAt   DateTime?    @db.Timestamptz(3)
+  options  PollOption[]
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model PollOption {
+  id     String     @id @default(uuid())
+  pollId String
+  label  String
+  votes  PollVote[]
+
+  poll Poll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+}
+
+model PollVote {
+  id        String   @id @default(uuid())
+  optionId  String
+  userId    String
+  pollId    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+}
+
+model ChatChannel {
+  id        String          @id @default(uuid())
+  type      ChatChannelType
+  roomId    String?
+  matchId   String?
+  name      String
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+
+  room     Room?         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  match    Match?        @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([roomId])
+  @@index([matchId])
+}
+
+model ChatMessage {
+  id          String    @id @default(uuid())
+  channelId   String
+  senderId    String
+  clientMsgId String?   @unique
+  replyToId   String?
+  body        String    @db.VarChar(2000)
+  mentions    String[]  @default([])
+  isPinned    Boolean   @default(false)
+  editedAt    DateTime? @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  channel     ChatChannel       @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  sender      User              @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo     ChatMessage?      @relation("messageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies     ChatMessage[]     @relation("messageReplies")
+  reactions   MessageReaction[]
+  attachments Attachment[]
+
+  @@index([channelId, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+model MessageReaction {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+}
+
+model Attachment {
+  id        String   @id @default(uuid())
+  postId    String?
+  messageId String?
+  url       String
+  mimeType  String
+  sizeBytes Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  post    Post?        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  message ChatMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  linkUrl   String?
+  metaJson  Json?
+  readAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+}
+
+model Report {
+  id         String           @id @default(uuid())
+  reporterId String
+  targetType ReportTargetType
+  targetId   String
+  reason     String           @db.VarChar(500)
+  status     ReportStatus     @default(OPEN)
+  resolvedBy String?
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime         @updatedAt @db.Timestamptz(3)
+
+  reporter User @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  metaJson   Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+}
+
+// ============================================================
+// GAMIFICATION
+// ============================================================
+
+model Achievement {
+  id          String            @id @default(uuid())
+  code        String            @unique
+  name        String
+  description String
+  rarity      AchievementRarity
+  artworkKey  String
+  targetValue Int               @default(1)
+  isActive    Boolean           @default(true)
+
+  rules    AchievementRule[]
+  earned   UserAchievement[]
+  progress AchievementProgress[]
+}
+
+model AchievementRule {
+  id            String @id @default(uuid())
+  achievementId String
+  eventTrigger  String
+  conditionJson Json
+
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+}
+
+model UserAchievement {
+  id            String   @id @default(uuid())
+  userId        String
+  achievementId String
+  seasonId      String
+  statsJson     Json?
+  unlockedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  season      Season      @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId, seasonId])
+}
+
+model AchievementProgress {
+  id            String   @id @default(uuid())
+  userId        String
+  achievementId String
+  currentValue  Int      @default(0)
+  targetValue   Int      @default(1)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+model SeasonSummary {
+  id          String   @id @default(uuid())
+  userId      String
+  seasonId    String
+  summaryJson Json
+  funTitle    String
+  generatedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, seasonId])
+}
