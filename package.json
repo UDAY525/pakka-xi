@@ -13,6 +13,7 @@
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --if-present test",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
     "clean": "pnpm -r clean && rm -rf node_modules",
     "db:generate": "pnpm --filter @pakkaxi/database prisma:generate",
     "db:migrate": "pnpm --filter @pakkaxi/database prisma:migrate",

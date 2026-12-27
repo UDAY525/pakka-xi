@@ -28,7 +28,8 @@ interface ProfileResponse {
     followersCount: number;
     followingCount: number;
   };
-  achievements: Array<{ id: string; name: string; rarity: string; description: string }>;
+  achievements: Array<{ id: string; name: string; rarity: string; description: string; isShowcased?: boolean }>;
+  showcasedCardIds?: string[];
   rooms: Array<{ id: string; slug: string; name: string; visibility: string; role: string }>;
   viewerContext: { isOwner: boolean; isFollowing: boolean; isPrivateRestricted: boolean };
 }
@@ -142,15 +143,36 @@ export default function ProfilePage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section className="rounded-xl border border-border bg-surface p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <Award className="h-4 w-4 text-accent" />
-              <h2 className="font-display text-base font-semibold">Earned Achievement Cards</h2>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Award className="h-4 w-4 text-accent" />
+                <h2 className="font-display text-base font-semibold">Earned Achievement Cards</h2>
+              </div>
+              {viewerContext.isOwner && (
+                <Link href="/cards" className="text-[11px] font-medium text-accent hover:underline">
+                  Manage showcase →
+                </Link>
+              )}
             </div>
             <div className="space-y-2">
               {achievements.map((a) => (
-                <div key={a.id} className="rounded-lg border border-border/70 bg-surface-muted/40 px-3.5 py-2.5 flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium">{a.name}</p>
+                <div
+                  key={a.id}
+                  className={
+                    a.isShowcased
+                      ? 'rounded-lg border border-accent/40 bg-accent/5 px-3.5 py-2.5 flex items-center justify-between'
+                      : 'rounded-lg border border-border/70 bg-surface-muted/40 px-3.5 py-2.5 flex items-center justify-between'
+                  }
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-medium truncate">{a.name}</p>
+                      {a.isShowcased && (
+                        <span className="rounded bg-accent/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-accent">
+                          Showcased
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-muted">{a.description}</p>
                   </div>
                   <span className="text-[10px] font-bold text-accent shrink-0 ml-2">{a.rarity}</span>

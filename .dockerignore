@@ -1,0 +1,17 @@
+node_modules
+.pnpm-store
+.git
+.github
+.env
+.env.*
+!.env.example
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+*.log
+*.zip
+docs
+scripts
+docker/postgres_data
+docker/redis_data

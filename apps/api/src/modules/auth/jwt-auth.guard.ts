@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { IS_PUBLIC_KEY, RequestUser } from '../../common/decorators';
+import { getJwtAccessSecret } from '../../common/env.validation';
 
 export const ACCESS_COOKIE = 'pakkaxi_access';
 export const REFRESH_COOKIE = 'pakkaxi_refresh';
@@ -26,7 +27,7 @@ export class JwtAuthGuard implements CanActivate {
     if (token) {
       try {
         const payload = await this.jwtService.verifyAsync<RequestUser>(token, {
-          secret: process.env.JWT_ACCESS_SECRET || 'change-me-access-secret-min-32-chars-dev-only',
+          secret: getJwtAccessSecret(),
         });
         request.user = {
           id: payload.id,

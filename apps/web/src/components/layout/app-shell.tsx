@@ -20,6 +20,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { OfflineBanner } from '@/components/common/offline-banner';
 import { useCurrentUser } from '@/components/providers';
 import { apiFetch } from '@/lib/api';
 import { useUiStore } from '@/stores/ui-store';
@@ -161,6 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 md:pl-60 flex flex-col min-w-0">
+        <OfflineBanner />
         {/* Mobile Header */}
         <header className="md:hidden h-14 px-4 flex items-center justify-between border-b border-border bg-surface/90 backdrop-blur-sm sticky top-0 z-30">
           <Link href="/" className="flex items-center gap-2">

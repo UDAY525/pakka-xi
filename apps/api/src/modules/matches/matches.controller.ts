@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { simulateMatchStageSchema, type SimulateMatchStageInput } from '@pakkaxi/shared';
 import { Public } from '../../common/decorators';
 import { ZodValidationPipe } from '../../common/zod.pipe';
@@ -16,6 +17,7 @@ export class MatchesController {
     return this.matchesService.getMatchFull(id);
   }
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post(':id/sync')
   sync(@Param('id') id: string) {
     return this.matchesService.syncMatch(id);

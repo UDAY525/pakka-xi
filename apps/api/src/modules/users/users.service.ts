@@ -148,14 +148,21 @@ export class UsersService {
       },
       achievements: isPrivateRestricted
         ? []
-        : user.achievements.map((ua) => ({
-            id: ua.achievement.id,
-            code: ua.achievement.code,
-            name: ua.achievement.name,
-            description: ua.achievement.description,
-            rarity: ua.achievement.rarity,
-            unlockedAt: ua.unlockedAt.toISOString(),
-          })),
+        : (() => {
+            const showcasedSet = new Set(profile?.showcasedCardIds ?? []);
+            return user.achievements
+              .map((ua) => ({
+                id: ua.achievement.id,
+                code: ua.achievement.code,
+                name: ua.achievement.name,
+                description: ua.achievement.description,
+                rarity: ua.achievement.rarity,
+                unlockedAt: ua.unlockedAt.toISOString(),
+                isShowcased: showcasedSet.has(ua.achievement.id),
+              }))
+              .sort((a, b) => Number(b.isShowcased) - Number(a.isShowcased));
+          })(),
+      showcasedCardIds: isPrivateRestricted ? [] : (profile?.showcasedCardIds ?? []),
       rooms: visibleRoomMemberships.map((rm) => ({
         id: rm.room.id,
         slug: rm.room.slug,

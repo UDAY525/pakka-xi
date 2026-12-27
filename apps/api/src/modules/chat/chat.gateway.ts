@@ -12,12 +12,13 @@ import {
 import type { Server, Socket } from 'socket.io';
 import { WS_EVENTS, type ChatMessageDto, type ReactionSummaryDto } from '@pakkaxi/shared';
 import type { RequestUser } from '../../common/decorators';
+import { getCorsOriginConfig, getJwtAccessSecret } from '../../common/env.validation';
 import { ACCESS_COOKIE } from '../auth/jwt-auth.guard';
 import { ChatService } from './chat.service';
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.WEB_ORIGIN || 'http://localhost:3000',
+    origin: getCorsOriginConfig(),
     credentials: true,
   },
 })
@@ -40,7 +41,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     try {
       const payload = await this.jwtService.verifyAsync<RequestUser>(token, {
-        secret: process.env.JWT_ACCESS_SECRET || 'change-me-access-secret-min-32-chars-dev-only',
+        secret: getJwtAccessSecret(),
       });
       client.data.user = payload;
       client.join(`user:${payload.id}`);

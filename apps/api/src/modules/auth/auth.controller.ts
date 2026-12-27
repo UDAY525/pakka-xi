@@ -4,6 +4,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { devLoginSchema, type DevLoginInput } from '@pakkaxi/shared';
 import { CurrentUser, Public, type RequestUser } from '../../common/decorators';
+import { getPrimaryWebOrigin } from '../../common/env.validation';
 import { ZodValidationPipe } from '../../common/zod.pipe';
 import { AuthService } from './auth.service';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from './jwt-auth.guard';
@@ -72,7 +73,7 @@ export class AuthController {
     };
     const tokens = await this.authService.handleGoogleProfile(profile, req.headers['user-agent'], req.ip);
     this.setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
-    const webOrigin = process.env.WEB_ORIGIN || 'http://localhost:3000';
+    const webOrigin = getPrimaryWebOrigin();
     res.redirect(`${webOrigin}/`);
   }
 

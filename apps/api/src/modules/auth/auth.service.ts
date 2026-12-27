@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'crypto';
 import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { AuthUserDto, DevLoginInput } from '@pakkaxi/shared';
+import { getJwtAccessSecret } from '../../common/env.validation';
 import { PrismaService } from '../../common/prisma.module';
 
 export interface TokenPair {
@@ -173,7 +174,7 @@ export class AuthService {
         role: user.role,
       },
       {
-        secret: process.env.JWT_ACCESS_SECRET || 'change-me-access-secret-min-32-chars-dev-only',
+        secret: getJwtAccessSecret(),
         expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
       },
     );

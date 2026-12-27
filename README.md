@@ -43,7 +43,14 @@
   - `SeasonSummaryModule`: Personalized Season Wrapped recap (`/seasons/active/wrapped/me`) with fun titles, category/team/Pakka/rivalry stats, and earned cards
   - Upgraded Next.js UI: original interactive 3D foil `HoloCard` component (pointer tilt, sheen, flip, reduced-motion aware, client-side PNG export), upgraded `/cards`, dedicated `/rivalries`, story-style `/wrapped` (with PNG export), and Pakka toggle/badge in `/matches/[id]`
   - 12 Jest test suites (33 tests) passing + full live E2E verification
-- [ ] **Phase 5 — Production Readiness** (E2E Playwright suite, security audit, GitHub Actions CI/CD, PWA, deployment docs)
+- [x] **Phase 5 — Production Readiness** (Current)
+  - Fail-fast production environment validation (`apps/api/src/common/env.validation.ts`): rejects missing/short/`change-me` JWT secrets and `ENABLE_DEV_AUTH=true` in production; shared secret and comma-separated CORS helpers across HTTP & Socket.IO
+  - Graceful shutdown hooks (`enableShutdownHooks()`), Express `trust proxy` in production, configurable Swagger (`ENABLE_SWAGGER`), and tightened rate limit on `POST /matches/:id/sync`
+  - Profile showcase display: `UsersService` returns `showcasedCardIds` & `isShowcased` flags, highlighted on `/profile/[username]`
+  - Progressive Web App support: `apps/web/public/manifest.json`, viewport/theme metadata, and `<OfflineBanner />`
+  - Multi-stage non-root Dockerfiles (`docker/Dockerfile.api`, `docker/Dockerfile.web`) and `.dockerignore`
+  - GitHub Actions CI pipeline (`.github/workflows/ci.yml`) and repeatable E2E smoke test suite (`pnpm test:e2e` / `scripts/e2e-smoke.mjs`)
+  - Deployment guide (`docs/DEPLOYMENT.md`) and ADRs (`docs/ADR/0001-modular-monolith.md`, `docs/ADR/0002-points-ledger-and-isolation.md`)
 
 ## Local Setup
 
@@ -58,6 +65,22 @@ psql "$DATABASE_URL" -f packages/database/prisma/constraints.sql
 pnpm db:seed
 pnpm dev                            # Starts API (:4000) & Web (:3000)
 ```
+
+## Verification Commands
+
+```bash
+pnpm -r typecheck                   # TypeScript checks across all packages
+pnpm --filter @pakkaxi/api test     # Jest unit tests (13 suites)
+pnpm build                          # Build shared, database, API, and Web
+pnpm test:e2e                       # End-to-end smoke checks against running API & Web
+```
+
+## Documentation
+
+- [PRD & Architecture](docs/PRD_AND_ARCHITECTURE.md)
+- [Low-Cost Deployment Guide](docs/DEPLOYMENT.md)
+- [ADR 0001 — Modular Monolith](docs/ADR/0001-modular-monolith.md)
+- [ADR 0002 — Auditable Points Ledger & Isolation](docs/ADR/0002-points-ledger-and-isolation.md)
 
 > **Note:** Seeded IPL 2027 matches and scores are **simulated mock data** (`dataSource: "MOCK"`) for development and demonstration. No external cricket website is scraped.
 

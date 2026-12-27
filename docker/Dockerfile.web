@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+
+FROM node:22-alpine AS base
+RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm install --frozen-lockfile --config.strict-dep-builds=false
+
+FROM base AS build
+ARG NEXT_PUBLIC_API_URL=/api/v1
+ARG NEXT_PUBLIC_WS_URL=http://localhost:4000
+ARG API_INTERNAL_URL=http://127.0.0.1:4000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
+ENV API_INTERNAL_URL=$API_INTERNAL_URL
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
+COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_modules
+COPY . .
+RUN pnpm --filter @pakkaxi/shared build \
+  && pnpm --filter @pakkaxi/web build
+
+FROM node:22-alpine AS runner
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+WORKDIR /app
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 pakkaxi
+
+COPY --from=build --chown=pakkaxi:nodejs /app/package.json ./package.json
+COPY --from=build --chown=pakkaxi:nodejs /app/node_modules ./node_modules
+COPY --from=build --chown=pakkaxi:nodejs /app/packages/shared ./packages/shared
+COPY --from=build --chown=pakkaxi:nodejs /app/apps/web/package.json ./apps/web/package.json
+COPY --from=build --chown=pakkaxi:nodejs /app/apps/web/node_modules ./apps/web/node_modules
+COPY --from=build --chown=pakkaxi:nodejs /app/apps/web/next.config.ts ./apps/web/next.config.ts
+COPY --from=build --chown=pakkaxi:nodejs /app/apps/web/public ./apps/web/public
+COPY --from=build --chown=pakkaxi:nodejs /app/apps/web/.next ./apps/web/.next
+
+USER pakkaxi
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3000/ || exit 1
+
+WORKDIR /app/apps/web
+CMD ["node_modules/.bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]
