@@ -35,7 +35,14 @@
   - `ModerationModule`: Content reporting, global moderator review queue, room member mute/ban actions, and `AuditLog` persistence
   - Upgraded Next.js UI: `/feed`, `/notifications` (with live unread badge in `AppShell`), reusable `ChatPane` & `FeedSection` embedded in `/rooms/[slug]` (`Chat | Leaderboard | Feed`) and `/matches/[id]` (`Live Thread`)
   - 8 Jest test suites (22 tests) passing
-- [ ] **Phase 4 — Gamification** (Pakka Challenge, rivalries, event-driven achievement engine, 3D holographic cards, Season Wrapped)
+- [x] **Phase 4 — Gamification** (Current)
+  - Shared gamification Zod schemas, DTOs, and deterministic rivalry title logic (`packages/shared/src/gamification.ts`)
+  - `ChallengesModule`: Weekly Pakka Challenge (atomic DB-constrained quota `409`, `MATCH_WINNER` only, lock enforcement, concurrent `P2002` handling, refunded-slot recycling) + auto-resolution inside `ScoringService` (`WON` `2×`, `LOST` `-1×`, `REFUNDED` on void/abandoned)
+  - `RivalriesModule`: 1v1 head-to-head stats, disagreements, streaks, rivalry titles (*Arch Rival*, *Cricket Nemesis*, *Prediction Destroyer*, *Comeback King*, *Ultimate Jinx*, *Fresh Matchup*), canonical persistence, and sharing to rooms/feed
+  - `AchievementsModule`: Event-driven idempotent rule engine for all 14 achievement cards, progress tracking, unlock notifications, and profile showcase (up to 4 unlocked cards)
+  - `SeasonSummaryModule`: Personalized Season Wrapped recap (`/seasons/active/wrapped/me`) with fun titles, category/team/Pakka/rivalry stats, and earned cards
+  - Upgraded Next.js UI: original interactive 3D foil `HoloCard` component (pointer tilt, sheen, flip, reduced-motion aware, client-side PNG export), upgraded `/cards`, dedicated `/rivalries`, story-style `/wrapped` (with PNG export), and Pakka toggle/badge in `/matches/[id]`
+  - 12 Jest test suites (33 tests) passing + full live E2E verification
 - [ ] **Phase 5 — Production Readiness** (E2E Playwright suite, security audit, GitHub Actions CI/CD, PWA, deployment docs)
 
 ## Local Setup

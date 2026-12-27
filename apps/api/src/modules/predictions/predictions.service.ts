@@ -368,6 +368,7 @@ export class PredictionsService {
           selectionId,
           isFriend: friendIds.has(p.userId),
           status: p.status,
+          isPakkaChallenge: Boolean(p.isPakkaChallenge),
           outcome: latest?.outcome ?? null,
           awardedPoints: latest?.awardedPoints ?? null,
         };

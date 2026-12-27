@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   LedgerEntryType,
+  PakkaStatus,
   PredictionScope,
   PredictionStatus,
   SettlementOutcome,
@@ -169,6 +170,20 @@ export class ScoringService {
             lockedAt: pred.lockedAt ?? match.lockAtUtc,
           },
         });
+
+        // Resolve attached Pakka Challenge atomically (refunds allowance on VOID/abandoned/cancelled)
+        if (pred.isPakkaChallenge) {
+          const pakkaStatus =
+            evalOutcome === 'CORRECT'
+              ? PakkaStatus.WON
+              : evalOutcome === 'INCORRECT'
+                ? PakkaStatus.LOST
+                : PakkaStatus.REFUNDED;
+          await tx.pakkaChallenge.updateMany({
+            where: { predictionId: pred.id },
+            data: { status: pakkaStatus, resolvedAt: new Date() },
+          });
+        }
 
         if (awardedPoints !== 0) {
           const idempotencyKey = `${pred.id}:rev${revision}:${entryType}`;

@@ -16,12 +16,14 @@ import {
   RefreshCw,
   Shield,
   Users,
+  Zap,
 } from 'lucide-react';
 import {
   formatCountdown,
   formatISTDateOnly,
   formatISTTimeOnly,
   type MyPredictionDto,
+  type PakkaChallengeStatusDto,
   type PredictionCategoryCode,
   type PredictionCategoryDto,
   type RevealCategoryDto,
@@ -155,6 +157,12 @@ export default function MatchDetailPage() {
     enabled: tab === 'CHAT',
   });
 
+  const { data: pakkaStatus } = useQuery<PakkaChallengeStatusDto>({
+    queryKey: ['pakka-status'],
+    queryFn: () => apiFetch('/challenges/me/status'),
+    enabled: Boolean(user),
+  });
+
   useEffect(() => {
     const next: Record<string, { selectedTeamId?: string; selectedPlayerId?: string }> = {};
     for (const p of myPicksData?.items ?? []) {
@@ -241,6 +249,26 @@ export default function MatchDetailPage() {
       setFeedback({ type: 'err', text: e instanceof Error ? e.message : 'Copy failed' });
     } finally {
       setCopying(false);
+    }
+  }
+
+  async function handleTogglePakka(predictionId: string, currentlyActive: boolean) {
+    setFeedback(null);
+    try {
+      await apiFetch(`/predictions/${predictionId}/pakka`, {
+        method: currentlyActive ? 'DELETE' : 'POST',
+      });
+      await queryClient.invalidateQueries({ queryKey: ['my-picks', id] });
+      await queryClient.invalidateQueries({ queryKey: ['pakka-status'] });
+      await queryClient.invalidateQueries({ queryKey: ['reveal', id] });
+      setFeedback({
+        type: 'ok',
+        text: currentlyActive
+          ? 'Pakka Challenge deactivated — weekly allowance restored.'
+          : 'Pakka Challenge activated! 2x points on win, -1x on loss, refunded if void.',
+      });
+    } catch (e) {
+      setFeedback({ type: 'err', text: e instanceof Error ? e.message : 'Pakka Challenge failed' });
     }
   }
 
@@ -577,6 +605,35 @@ export default function MatchDetailPage() {
                     </select>
                   )}
 
+                  {cat.code === 'MATCH_WINNER' && user && existing && !isLocked && (
+                    <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted">
+                        <Zap className={cn('h-3.5 w-3.5', existing.isPakkaChallenge ? 'text-amber-400 fill-amber-400' : 'text-muted')} />
+                        {existing.isPakkaChallenge
+                          ? 'Pakka Active (2x / -1x)'
+                          : `Pakka Challenge (${pakkaStatus?.remainingThisWeek ?? 1} left)`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePakka(existing.id, existing.isPakkaChallenge)}
+                        className={cn(
+                          'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                          existing.isPakkaChallenge
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50'
+                            : 'border border-border bg-surface-muted hover:border-amber-400/50',
+                        )}
+                      >
+                        {existing.isPakkaChallenge ? 'Remove' : 'Activate 2x'}
+                      </button>
+                    </div>
+                  )}
+
+                  {cat.code === 'MATCH_WINNER' && isLocked && existing?.isPakkaChallenge && (
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-400/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 animate-pulse">
+                      <Zap className="h-3 w-3 fill-amber-300" /> PAKKA CHALLENGE LOCKED
+                    </div>
+                  )}
+
                   {existing?.settlement && (
                     <div className="flex items-center justify-between text-xs border-t border-border/60 pt-2">
                       <span className="text-muted">Outcome: {existing.settlement.outcome}</span>
@@ -666,9 +723,14 @@ export default function MatchDetailPage() {
                         className="rounded-lg border border-border/70 bg-surface-muted/40 px-3 py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-medium truncate">
-                            {p.displayName}
-                            {p.isFriend && <span className="ml-1.5 text-[10px] text-accent">Friend</span>}
+                          <p className="font-medium truncate flex items-center gap-1">
+                            <span>{p.displayName}</span>
+                            {p.isFriend && <span className="text-[10px] text-accent">Friend</span>}
+                            {p.isPakkaChallenge && (
+                              <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-300">
+                                <Zap className="h-2.5 w-2.5 fill-amber-300" /> 2x
+                              </span>
+                            )}
                           </p>
                           <p className="text-muted truncate">{p.selectionLabel}</p>
                         </div>

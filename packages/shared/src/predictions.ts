@@ -132,6 +132,7 @@ export interface RevealCategoryDto {
     selectionId: string;
     isFriend: boolean;
     status: string;
+    isPakkaChallenge?: boolean;
     outcome: string | null;
     awardedPoints: number | null;
   }>;
