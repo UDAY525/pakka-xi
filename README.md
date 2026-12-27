@@ -26,7 +26,15 @@
   - `LeaderboardModule`: Global, Room (isolated & private-room guarded), Friends, and Team Fan leaderboards across All Time / Weekly / Monthly / Season with rank movement deltas and deterministic tie-breakers
   - Upgraded Next.js UI: dedicated `/matches/[id]` page (Predict, Reveals, Playing XI & Squads, Scorecard, Copy Global → Rooms, dev simulator), multi-scope `/leaderboards`, and isolated room leaderboard inside `/rooms/[slug]`
   - 5 Jest test suites (14 tests) covering strategies, UTC lock enforcement, hidden-before-lock reveal, tie-breakers, private room RBAC, dev-auth guard, and provider caching
-- [ ] **Phase 3 — Social Platform** (Socket.IO room & match chat, chronological feed, comments/reactions, notifications, moderation)
+- [x] **Phase 3 — Social Platform** (Current)
+  - Shared social/chat/notification/moderation Zod schemas, DTOs, WS event constants, and `#hashtag`/`@mention` parsers (`packages/shared/src/social.ts`)
+  - Enriched idempotent seed (`packages/database/prisma/seed-phase3.ts`): public & private room posts, cricket poll with votes, threaded comments, emoji reactions, room & live match chat messages, and notifications
+  - `FeedModule`: Chronological Community/Following/Room/Match feeds, strict private-room visibility isolation, bi-directional block filtering, polls (unique vote/user), nested replies, reactions, `@mentions` notifications
+  - `ChatModule`: REST + Socket.IO gateway (`chat.gateway.ts`) with cookie/JWT handshake auth, per-event room RBAC, Redis-backed online presence, typing indicators, `clientMsgId` idempotency, mute/ban enforcement, pins, replies, edits/deletes, and emoji reactions
+  - `NotificationsModule`: Cursor inbox, unread count, mark read, granular preferences (suppressing opted-out alerts), and `PredictionSettled` event listener
+  - `ModerationModule`: Content reporting, global moderator review queue, room member mute/ban actions, and `AuditLog` persistence
+  - Upgraded Next.js UI: `/feed`, `/notifications` (with live unread badge in `AppShell`), reusable `ChatPane` & `FeedSection` embedded in `/rooms/[slug]` (`Chat | Leaderboard | Feed`) and `/matches/[id]` (`Live Thread`)
+  - 8 Jest test suites (22 tests) passing
 - [ ] **Phase 4 — Gamification** (Pakka Challenge, rivalries, event-driven achievement engine, 3D holographic cards, Season Wrapped)
 - [ ] **Phase 5 — Production Readiness** (E2E Playwright suite, security audit, GitHub Actions CI/CD, PWA, deployment docs)
 

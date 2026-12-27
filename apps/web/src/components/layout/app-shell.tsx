@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  Bell,
   Flame,
   Home,
   Layers,
@@ -16,7 +17,9 @@ import {
   User,
   Users,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useCurrentUser } from '@/components/providers';
+import { apiFetch } from '@/lib/api';
 import { useUiStore } from '@/stores/ui-store';
 import { cn, getInitials } from '@/lib/utils';
 
@@ -27,6 +30,7 @@ const DESKTOP_NAV = [
   { href: '/leaderboards', label: 'Leaderboards', icon: Trophy },
   { href: '/cards', label: 'Cards', icon: Layers },
   { href: '/feed', label: 'Feed', icon: MessageSquare },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -43,6 +47,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: authData } = useCurrentUser();
   const user = authData?.user ?? null;
   const { theme, toggleTheme } = useUiStore();
+
+  const { data: notifData } = useQuery<{ unreadCount: number }>({
+    queryKey: ['notifications'],
+    queryFn: () => apiFetch('/notifications?limit=1'),
+    enabled: Boolean(user),
+    staleTime: 30_000,
+  });
+  const unreadCount = notifData?.unreadCount ?? 0;
 
   const profileHref = user ? `/profile/${user.username}` : '/login';
 
@@ -75,14 +87,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                  'flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
                   active
                     ? 'bg-accent/15 text-accent'
                     : 'text-muted hover:text-fg hover:bg-surface-muted',
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </span>
+                {item.href === '/notifications' && unreadCount > 0 && (
+                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-accent-fg leading-none">
+                    {unreadCount}
+                  </span>
+                )}
               </Link>
             );
           })}

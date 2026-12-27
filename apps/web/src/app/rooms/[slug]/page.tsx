@@ -5,8 +5,13 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Copy, Lock, Shield, Users } from 'lucide-react';
+import { ChatPane } from '@/components/chat/chat-pane';
+import { FeedSection } from '@/components/feed/feed-section';
 import { useCurrentUser } from '@/components/providers';
 import { ApiError, apiFetch } from '@/lib/api';
+import { cn } from '@/lib/utils';
+
+type RoomTab = 'CHAT' | 'LEADERBOARD' | 'FEED';
 
 interface RoomDetail {
   room: {
@@ -20,6 +25,7 @@ interface RoomDetail {
     isMember: boolean;
     myRole: string | null;
     owner: { username: string; displayName: string };
+    channels: Array<{ id: string; name: string; type: string }>;
     members: Array<{
       id: string;
       username: string;
@@ -38,6 +44,7 @@ export default function RoomDetailPage() {
   const { data: authData } = useCurrentUser();
   const user = authData?.user ?? null;
 
+  const [tab, setTab] = useState<RoomTab>('CHAT');
   const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -102,6 +109,8 @@ export default function RoomDetailPage() {
   }
 
   const room = data!.room;
+  const mainChannel = room.channels?.[0];
+  const canPin = room.myRole === 'OWNER' || room.myRole === 'ADMIN' || room.myRole === 'MODERATOR';
 
   return (
     <div className="space-y-6">
@@ -159,8 +168,37 @@ export default function RoomDetailPage() {
       </div>
       {actionError && <p className="text-xs text-red-400">{actionError}</p>}
 
-      {/* Room-Scoped Leaderboard */}
-      <RoomLeaderboardCard roomId={room.id} members={room.members} />
+      {/* Room Tabs */}
+      <div className="flex items-center gap-1.5">
+        {(
+          [
+            ['CHAT', 'Chat'],
+            ['LEADERBOARD', 'Leaderboard'],
+            ['FEED', 'Feed'],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={cn(
+              'px-4 py-2 rounded-lg text-xs font-semibold transition-colors',
+              tab === k
+                ? 'bg-accent text-accent-fg'
+                : 'border border-border bg-surface text-muted hover:text-fg',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'CHAT' && mainChannel && (
+        <ChatPane channelId={mainChannel.id} canPin={canPin} title={`${room.name} Chat`} />
+      )}
+
+      {tab === 'FEED' && <FeedSection tab="room" roomId={room.id} />}
+
+      {tab === 'LEADERBOARD' && <RoomLeaderboardCard roomId={room.id} members={room.members} />}
     </div>
   );
 }

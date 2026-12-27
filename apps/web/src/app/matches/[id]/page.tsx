@@ -27,11 +27,12 @@ import {
   type RevealCategoryDto,
   type RoomSummaryDto,
 } from '@pakkaxi/shared';
+import { ChatPane } from '@/components/chat/chat-pane';
 import { useCurrentUser } from '@/components/providers';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-type Tab = 'PREDICT' | 'REVEALS' | 'XI' | 'SCORECARD';
+type Tab = 'PREDICT' | 'REVEALS' | 'XI' | 'SCORECARD' | 'CHAT';
 
 interface SquadPlayer {
   id: string;
@@ -146,6 +147,12 @@ export default function MatchDetailPage() {
         `/matches/${id}/predictions/reveal?scope=${scope}${activeRoomId ? `&roomId=${activeRoomId}` : ''}`,
       ),
     enabled: tab === 'REVEALS' && (scope === 'GLOBAL' || Boolean(activeRoomId)),
+  });
+
+  const { data: matchChannelData } = useQuery<{ channel: { id: string; name: string } }>({
+    queryKey: ['match-channel', id],
+    queryFn: () => apiFetch(`/matches/${id}/channel`),
+    enabled: tab === 'CHAT',
   });
 
   useEffect(() => {
@@ -397,6 +404,7 @@ export default function MatchDetailPage() {
             ['REVEALS', 'Reveals'],
             ['XI', 'Playing XI & Squads'],
             ['SCORECARD', 'Scorecard'],
+            ['CHAT', 'Live Thread'],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -793,6 +801,11 @@ export default function MatchDetailPage() {
             ))
           )}
         </div>
+      )}
+
+      {/* TAB: LIVE THREAD */}
+      {tab === 'CHAT' && matchChannelData?.channel && (
+        <ChatPane channelId={matchChannelData.channel.id} title={`${m.title} Live Thread`} />
       )}
     </div>
   );
